@@ -1,0 +1,31 @@
+import http from 'node:http';
+import { env } from './config/env.js';
+import { connectWithRetry, disconnectDB } from './config/db.js';
+import { createApp } from './app.js';
+
+async function start() {
+  await connectWithRetry(env.mongodbUri);
+
+  const app = createApp();
+  const server = http.createServer(app);
+
+  server.listen(env.port, () => {
+    console.log(`[server] Listening on http://localhost:${env.port}`);
+  });
+
+  const shutdown = async (signal) => {
+    console.log(`[server] Received ${signal}, shutting down gracefully...`);
+    server.close(async () => {
+      await disconnectDB();
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+start().catch((err) => {
+  console.error('[fatal] Startup failed:', err);
+  process.exit(1);
+});
