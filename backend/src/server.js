@@ -2,9 +2,11 @@ import http from 'node:http';
 import { env } from './config/env.js';
 import { connectWithRetry, disconnectDB } from './config/db.js';
 import { createApp } from './app.js';
+import { seedUsers } from './services/seed.js';
 
 async function start() {
   await connectWithRetry(env.mongodbUri);
+  await seedUsers();
 
   const app = createApp();
   const server = http.createServer(app);
