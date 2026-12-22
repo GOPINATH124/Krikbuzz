@@ -118,4 +118,49 @@ export const matchStore = {
   async getAllBalls(matchId) {
     return this.getBallsSince(matchId, 0);
   },
+
+  async getInningsBalls(matchId, innings) {
+    if (isMongoReady()) {
+      return (await Ball.find({ matchId, innings }).sort({ seq: 1 })).map(toPlain);
+    }
+    return memory.balls
+      .filter((b) => b.matchId === matchId && b.innings === innings)
+      .sort((a, b) => a.seq - b.seq);
+  },
+
+  async getLastBall(matchId) {
+    if (isMongoReady()) {
+      return toPlain(await Ball.findOne({ matchId }).sort({ seq: -1 }));
+    }
+    const list = memory.balls.filter((b) => b.matchId === matchId);
+    return list.length ? list[list.length - 1] : null;
+  },
+
+  async updateMatch(id, updates) {
+    if (isMongoReady()) {
+      return toPlain(await Match.findByIdAndUpdate(id, { $set: updates }, { new: true }));
+    }
+    const match = memory.matches.find((m) => m._id === id);
+    if (!match) return null;
+    Object.assign(match, updates);
+    return match;
+  },
+
+  // Clear match balls on loop reset while preserving the Counter seq so seq never resets.
+  async clearMatchBalls(matchId) {
+    if (isMongoReady()) {
+      await Ball.deleteMany({ matchId });
+      return;
+    }
+    memory.balls = memory.balls.filter((b) => b.matchId !== matchId);
+  },
+
+  async updateBallCommentary(matchId, seq, commentary) {
+    if (isMongoReady()) {
+      await Ball.updateOne({ matchId, seq }, { $set: { commentary } });
+      return;
+    }
+    const ball = memory.balls.find((b) => b.matchId === matchId && b.seq === seq);
+    if (ball) ball.commentary = commentary;
+  },
 };

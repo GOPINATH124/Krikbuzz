@@ -4,6 +4,7 @@ import { connectWithRetry, disconnectDB } from './config/db.js';
 import { createApp } from './app.js';
 import { seedUsers } from './services/seed.js';
 import { matchStore } from './services/matchStore.js';
+import { startSimulator, stopAllSimulators } from './services/simulator.js';
 
 async function start() {
   await connectWithRetry(env.mongodbUri);
@@ -15,10 +16,12 @@ async function start() {
 
   server.listen(env.port, () => {
     console.log(`[server] Listening on http://localhost:${env.port}`);
+    startSimulator('demo', 3000);
   });
 
   const shutdown = async (signal) => {
     console.log(`[server] Received ${signal}, shutting down gracefully...`);
+    stopAllSimulators();
     server.close(async () => {
       await disconnectDB();
       process.exit(0);
