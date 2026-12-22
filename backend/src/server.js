@@ -5,6 +5,7 @@ import { createApp } from './app.js';
 import { seedUsers } from './services/seed.js';
 import { matchStore } from './services/matchStore.js';
 import { startSimulator, stopAllSimulators } from './services/simulator.js';
+import { wsHub } from './ws/hub.js';
 
 async function start() {
   await connectWithRetry(env.mongodbUri);
@@ -13,6 +14,7 @@ async function start() {
 
   const app = createApp();
   const server = http.createServer(app);
+  wsHub.attach(server);
 
   server.listen(env.port, () => {
     console.log(`[server] Listening on http://localhost:${env.port}`);
@@ -22,6 +24,7 @@ async function start() {
   const shutdown = async (signal) => {
     console.log(`[server] Received ${signal}, shutting down gracefully...`);
     stopAllSimulators();
+    wsHub.close();
     server.close(async () => {
       await disconnectDB();
       process.exit(0);
