@@ -3,10 +3,12 @@ import { env } from './config/env.js';
 import { connectWithRetry, disconnectDB } from './config/db.js';
 import { createApp } from './app.js';
 import { seedUsers } from './services/seed.js';
+import { matchStore } from './services/matchStore.js';
 
 async function start() {
   await connectWithRetry(env.mongodbUri);
   await seedUsers();
+  await matchStore.ensureDemoMatch();
 
   const app = createApp();
   const server = http.createServer(app);

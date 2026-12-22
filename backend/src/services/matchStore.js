@@ -1,0 +1,121 @@
+import crypto from 'node:crypto';
+import mongoose from 'mongoose';
+import { Match } from '../models/Match.js';
+import { Ball } from '../models/Ball.js';
+import { Counter } from '../models/Counter.js';
+
+const isMongoReady = () => mongoose.connection.readyState === 1;
+
+const memory = {
+  matches: [],
+  balls: [],
+  counters: new Map(),
+};
+
+export function resetMemoryMatches() {
+  memory.matches.length = 0;
+  memory.balls.length = 0;
+  memory.counters.clear();
+}
+
+const toPlain = (doc) => (doc && typeof doc.toObject === 'function' ? doc.toObject() : doc);
+
+export const matchStore = {
+  async ensureDemoMatch() {
+    const demoData = {
+      _id: 'demo',
+      title: 'India vs Australia - Demo T20',
+      teams: { home: 'India', away: 'Australia' },
+      status: 'live',
+      currentInnings: 1,
+    };
+
+    if (isMongoReady()) {
+      const doc = await Match.findByIdAndUpdate(
+        'demo',
+        { $setOnInsert: demoData },
+        { upsert: true, new: true }
+      );
+      return toPlain(doc);
+    }
+
+    let existing = memory.matches.find((m) => m._id === 'demo');
+    if (!existing) {
+      existing = { ...demoData, createdAt: new Date() };
+      memory.matches.push(existing);
+    }
+    return existing;
+  },
+
+  async listMatches() {
+    if (isMongoReady()) {
+      return (await Match.find().sort({ createdAt: 1 })).map(toPlain);
+    }
+    return [...memory.matches];
+  },
+
+  async findMatchById(id) {
+    if (isMongoReady()) {
+      return toPlain(await Match.findById(id));
+    }
+    return memory.matches.find((m) => m._id === id) || null;
+  },
+
+  /**
+   * Atomically increment and return the next sequence number for a match.
+   * Uses Counter.findOneAndUpdate with $inc (never count() + 1).
+   */
+  async nextSeq(matchId) {
+    if (isMongoReady()) {
+      const counter = await Counter.findOneAndUpdate(
+        { _id: matchId },
+        { $inc: { seq: 1 } },
+        { upsert: true, new: true }
+      );
+      return counter.seq;
+    }
+
+    const next = (memory.counters.get(matchId) || 0) + 1;
+    memory.counters.set(matchId, next);
+    return next;
+  },
+
+  async addBall(matchId, ballInput) {
+    const seq = await this.nextSeq(matchId);
+    const payload = {
+      matchId,
+      seq,
+      innings: ballInput.innings ?? 1,
+      over: ballInput.over ?? 0,
+      ballInOver: ballInput.ballInOver ?? 1,
+      runs: ballInput.runs ?? 0,
+      extras: ballInput.extras ?? null,
+      wicket: ballInput.wicket ?? null,
+      batter: ballInput.batter || 'Batter',
+      bowler: ballInput.bowler || 'Bowler',
+      commentary: ballInput.commentary || '',
+    };
+
+    if (isMongoReady()) {
+      const doc = await Ball.create(payload);
+      return toPlain(doc);
+    }
+
+    const ball = { _id: crypto.randomUUID(), ...payload, createdAt: new Date() };
+    memory.balls.push(ball);
+    return ball;
+  },
+
+  async getBallsSince(matchId, sinceSeq = 0) {
+    if (isMongoReady()) {
+      return (await Ball.find({ matchId, seq: { $gt: sinceSeq } }).sort({ seq: 1 })).map(toPlain);
+    }
+    return memory.balls
+      .filter((b) => b.matchId === matchId && b.seq > sinceSeq)
+      .sort((a, b) => a.seq - b.seq);
+  },
+
+  async getAllBalls(matchId) {
+    return this.getBallsSince(matchId, 0);
+  },
+};
