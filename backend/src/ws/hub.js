@@ -182,6 +182,23 @@ class WsHub {
     }
   }
 
+  publishCommentary(matchId, seq, text) {
+    const room = this.rooms.get(matchId);
+    if (!room || room.size === 0) return;
+
+    const payload = JSON.stringify({
+      type: 'commentary',
+      seq: Number(seq),
+      text,
+    });
+
+    for (const client of room) {
+      if (client.ws.readyState === WebSocket.OPEN) {
+        client.ws.send(payload);
+      }
+    }
+  }
+
   publishChat(matchId, message) {
     const room = this.rooms.get(matchId);
     if (!room || room.size === 0) return;
@@ -194,6 +211,23 @@ class WsHub {
       userName: message.userName,
       text: message.text,
       createdAt: message.createdAt || new Date().toISOString(),
+    });
+
+    for (const client of room) {
+      if (client.ws.readyState === WebSocket.OPEN) {
+        client.ws.send(payload);
+      }
+    }
+  }
+
+  publishCommentary(matchId, seq, text) {
+    const room = this.rooms.get(matchId);
+    if (!room || room.size === 0) return;
+
+    const payload = JSON.stringify({
+      type: 'commentary',
+      seq: Number(seq),
+      text,
     });
 
     for (const client of room) {

@@ -3,6 +3,13 @@ import { matchStore } from '../services/matchStore.js';
 import { predictionStore } from '../services/predictionStore.js';
 import { chatStore } from '../services/chatStore.js';
 import { moderateMessage, sanitizeChatText } from '../services/moderation.js';
+import { generateText } from '../services/llm.js';
+import {
+  areNumbersGrounded,
+  buildDeterministicAnswer,
+  computeMatchFacts,
+  isOutOfScopeQuestion,
+} from '../services/matchFacts.js';
 import { createSlidingWindowLimiter } from '../utils/rateLimiter.js';
 import { wsHub } from '../ws/hub.js';
 import { computeScoreboard, countLegalBalls, VALID_BUCKETS } from '../utils/scoring.js';
@@ -183,6 +190,57 @@ matchesRouter.post('/:id/chat', requireAuth, chatRateLimiter, async (req, res, n
 
     wsHub.publishChat(match._id, message);
     return res.status(201).json({ message });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+const ASK_SYSTEM_PROMPT =
+  'Answer only from the provided data. Never invent numbers. If the data does not contain the answer, say you cannot answer.';
+
+matchesRouter.post('/:id/ask', async (req, res, next) => {
+  try {
+    const match = await matchStore.findMatchById(req.params.id);
+    if (!match) {
+      const err = new Error('Match not found');
+      err.status = 404;
+      err.code = 'MATCH_NOT_FOUND';
+      return next(err);
+    }
+
+    const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+    if (!question) {
+      const err = new Error('question is required');
+      err.status = 400;
+      err.code = 'VALIDATION_ERROR';
+      return next(err);
+    }
+
+    if (isOutOfScopeQuestion(question)) {
+      return res.json({
+        answer: 'I cannot answer that. I can only answer questions about this match using the live match data.',
+      });
+    }
+
+    const balls = await matchStore.getAllBalls(match._id);
+    const facts = computeMatchFacts(match, balls);
+
+    try {
+      const llmAnswer = await generateText({
+        systemPrompt: ASK_SYSTEM_PROMPT,
+        userPrompt: `Match data:\n${JSON.stringify(facts)}\n\nQuestion: ${question}`,
+        timeoutMs: 4000,
+        retries: 1,
+      });
+
+      if (areNumbersGrounded(llmAnswer, facts)) {
+        return res.json({ answer: llmAnswer });
+      }
+    } catch {
+      // Fall back to deterministic fact-based answer on LLM failure/timeout.
+    }
+
+    return res.json({ answer: buildDeterministicAnswer(facts, question) });
   } catch (err) {
     return next(err);
   }
