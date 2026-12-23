@@ -24,5 +24,6 @@ export const env = {
   fanPassword: process.env.FAN_PASSWORD || 'fan12345',
   llmProvider: process.env.LLM_PROVIDER || 'groq',
   llmApiKey: process.env.LLM_API_KEY || '',
+  redisUrl: process.env.REDIS_URL || '',
   corsOrigins: parseOrigins(process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3000'),
 };

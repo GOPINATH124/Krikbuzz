@@ -28,6 +28,7 @@ export const matchStore = {
       teams: { home: 'India', away: 'Australia' },
       status: 'live',
       currentInnings: 1,
+      inningsSummaries: [],
     };
 
     if (isMongoReady()) {
@@ -162,5 +163,21 @@ export const matchStore = {
     }
     const ball = memory.balls.find((b) => b.matchId === matchId && b.seq === seq);
     if (ball) ball.commentary = commentary;
+  },
+
+  async saveInningsSummary(matchId, summary) {
+    if (isMongoReady()) {
+      await Match.updateOne(
+        { _id: matchId },
+        { $push: { inningsSummaries: summary } }
+      );
+      return summary;
+    }
+    const match = memory.matches.find((m) => m._id === matchId);
+    if (match) {
+      if (!Array.isArray(match.inningsSummaries)) match.inningsSummaries = [];
+      match.inningsSummaries.push(summary);
+    }
+    return summary;
   },
 };

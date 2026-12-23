@@ -2,6 +2,7 @@ import { matchStore } from './matchStore.js';
 import { wsHub } from '../ws/hub.js';
 import { triggerAsyncCommentary } from './commentary.js';
 import { scoreOverAndBroadcast } from './predictionScoring.js';
+import { generateAndBroadcastInningsSummary } from './inningsSummary.js';
 import { calculateRunsPerOver, calculateWickets, countLegalBalls, isLegalBall } from '../utils/scoring.js';
 
 const BATTERS = ['R. Sharma', 'V. Kohli', 'S. Gill', 'S. Yadav', 'H. Pandya', 'R. Jadeja'];
@@ -115,6 +116,11 @@ export async function emitNextBall(matchId = 'demo', overrides = {}) {
     await scoreOverAndBroadcast(matchId, innings, over, overRuns);
   }
   if (updatedWickets >= 10 || updatedLegal >= 120) {
+    const completedBalls = [...inningsBalls, ball];
+    void generateAndBroadcastInningsSummary(match, innings, completedBalls).catch((err) => {
+      console.error('[summary] failed:', err.message);
+    });
+
     if (innings === 1) {
       await matchStore.updateMatch(matchId, { currentInnings: 2 });
     } else if (matchId === 'demo') {

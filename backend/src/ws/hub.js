@@ -19,12 +19,17 @@ export function formatBallMessage(ball) {
   };
 }
 
-class WsHub {
+export class WsHub {
   constructor() {
     this.wss = null;
     this.heartbeatTimer = null;
+    this.pubsub = null;
     // Map<matchId, Set<{ ws, matchId, replaying, buffer, lastSentSeq, isAlive }>>
     this.rooms = new Map();
+  }
+
+  setPubSub(pubsub) {
+    this.pubsub = pubsub;
   }
 
   attach(httpServer, { heartbeatMs = 30000 } = {}) {
@@ -140,7 +145,7 @@ class WsHub {
     }
   }
 
-  publishBall(matchId, ball) {
+  #deliverLocalBall(matchId, ball) {
     const room = this.rooms.get(matchId);
     if (!room || room.size === 0) return;
 
@@ -165,45 +170,40 @@ class WsHub {
     }
   }
 
-  publishLeaderboard(matchId, leaderboard) {
+  #deliverLocalPayload(matchId, payloadObj) {
     const room = this.rooms.get(matchId);
     if (!room || room.size === 0) return;
 
-    const payload = JSON.stringify({
-      type: 'leaderboard',
-      matchId,
-      leaderboard,
-    });
-
+    const serialized = JSON.stringify(payloadObj);
     for (const client of room) {
       if (client.ws.readyState === WebSocket.OPEN) {
-        client.ws.send(payload);
+        client.ws.send(serialized);
       }
     }
   }
 
-  publishCommentary(matchId, seq, text) {
-    const room = this.rooms.get(matchId);
-    if (!room || room.size === 0) return;
-
-    const payload = JSON.stringify({
-      type: 'commentary',
-      seq: Number(seq),
-      text,
-    });
-
-    for (const client of room) {
-      if (client.ws.readyState === WebSocket.OPEN) {
-        client.ws.send(payload);
-      }
+  deliverRemoteEvent(matchId, payloadObj) {
+    if (payloadObj?.type === 'ball') {
+      this.#deliverLocalBall(matchId, payloadObj);
+    } else if (payloadObj) {
+      this.#deliverLocalPayload(matchId, payloadObj);
     }
+  }
+
+  publishBall(matchId, ball) {
+    const event = formatBallMessage(ball);
+    this.#deliverLocalBall(matchId, ball);
+    void this.pubsub?.publish(matchId, event);
+  }
+
+  publishLeaderboard(matchId, leaderboard) {
+    const event = { type: 'leaderboard', matchId, leaderboard };
+    this.#deliverLocalPayload(matchId, event);
+    void this.pubsub?.publish(matchId, event);
   }
 
   publishChat(matchId, message) {
-    const room = this.rooms.get(matchId);
-    if (!room || room.size === 0) return;
-
-    const payload = JSON.stringify({
+    const event = {
       type: 'chat',
       id: String(message._id),
       matchId: message.matchId,
@@ -211,30 +211,21 @@ class WsHub {
       userName: message.userName,
       text: message.text,
       createdAt: message.createdAt || new Date().toISOString(),
-    });
-
-    for (const client of room) {
-      if (client.ws.readyState === WebSocket.OPEN) {
-        client.ws.send(payload);
-      }
-    }
+    };
+    this.#deliverLocalPayload(matchId, event);
+    void this.pubsub?.publish(matchId, event);
   }
 
   publishCommentary(matchId, seq, text) {
-    const room = this.rooms.get(matchId);
-    if (!room || room.size === 0) return;
+    const event = { type: 'commentary', seq: Number(seq), text };
+    this.#deliverLocalPayload(matchId, event);
+    void this.pubsub?.publish(matchId, event);
+  }
 
-    const payload = JSON.stringify({
-      type: 'commentary',
-      seq: Number(seq),
-      text,
-    });
-
-    for (const client of room) {
-      if (client.ws.readyState === WebSocket.OPEN) {
-        client.ws.send(payload);
-      }
-    }
+  publishInningsSummary(matchId, summary) {
+    const event = { type: 'innings_summary', matchId, summary };
+    this.#deliverLocalPayload(matchId, event);
+    void this.pubsub?.publish(matchId, event);
   }
 
   close() {

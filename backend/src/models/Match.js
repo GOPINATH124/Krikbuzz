@@ -23,6 +23,23 @@ const matchSchema = new mongoose.Schema(
       type: Number,
       default: 1,
     },
+    inningsSummaries: {
+      type: [
+        new mongoose.Schema(
+          {
+            innings: { type: Number, required: true },
+            totalRuns: { type: Number, required: true },
+            wickets: { type: Number, required: true },
+            overs: { type: String, required: true },
+            runRate: { type: Number, required: true },
+            highlights: { type: [String], required: true },
+            createdAt: { type: Date, default: Date.now },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
     createdAt: {
       type: Date,
       default: Date.now,
