@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { LiveMatchesPage } from './pages/LiveMatchesPage.jsx';
@@ -10,6 +10,8 @@ import { AskPage } from './pages/AskPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { SignupPage } from './pages/SignupPage.jsx';
 import { AdminPage } from './pages/AdminPage.jsx';
+import { StyleguidePage } from './pages/StyleguidePage.jsx';
+import { NotFoundPage } from './pages/NotFoundPage.jsx';
 
 export function App() {
   return (
@@ -26,7 +28,8 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/admin" element={<AdminPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {import.meta.env.DEV ? <Route path="/styleguide" element={<StyleguidePage />} /> : null}
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
