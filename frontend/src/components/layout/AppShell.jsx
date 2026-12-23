@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
+import { BackendBanner } from '../common/BackendBanner.jsx';
 import {
   Home,
   Radio,
@@ -29,10 +30,10 @@ const MOBILE_TABS = [
   { to: '/chat', label: 'Chat', icon: MessageSquare },
 ];
 
-export function AppShell({ banner = null }) {
+export function AppShell() {
   return (
     <div className="app-shell">
-      {banner}
+      <BackendBanner />
 
       <header className="top-nav">
         <div className="top-nav-inner">
