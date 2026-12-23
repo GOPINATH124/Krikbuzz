@@ -1,50 +1,30 @@
 import { USE_MOCK } from '../config/env.js';
 import { get, post } from './apiClient.js';
-
-async function loadMock() {
-  return import('../data/mockData.js');
-}
+import { mockApi } from './mockApi.js';
 
 export async function getHealth() {
-  if (USE_MOCK) return { status: 'ok' };
+  if (USE_MOCK) return mockApi.getHealth();
   return get('/api/health');
 }
 
-export async function signup({ email, password, name }) {
-  if (USE_MOCK) {
-    return {
-      token: 'mock-jwt-token',
-      user: { id: 'mock-fan', email, name, role: 'fan' },
-    };
-  }
-  return post('/api/auth/signup', { email, password, name });
+export async function signup(payload) {
+  if (USE_MOCK) return mockApi.signup(payload);
+  return post('/api/auth/signup', payload);
 }
 
-export async function login({ email, password }) {
-  if (USE_MOCK) {
-    const role = email.toLowerCase().includes('admin') ? 'admin' : 'fan';
-    return {
-      token: 'mock-jwt-token',
-      user: { id: `mock-${role}`, email, name: role === 'admin' ? 'Admin' : 'Test Fan', role },
-    };
-  }
-  return post('/api/auth/login', { email, password });
+export async function login(payload) {
+  if (USE_MOCK) return mockApi.login(payload);
+  return post('/api/auth/login', payload);
 }
 
 export async function getMatches() {
-  if (USE_MOCK) {
-    const mock = await loadMock();
-    return mock.MOCK_MATCHES;
-  }
+  if (USE_MOCK) return mockApi.getMatches();
   const data = await get('/api/matches');
   return data?.matches || [];
 }
 
 export async function getBalls(matchId, since = 0) {
-  if (USE_MOCK) {
-    const mock = await loadMock();
-    return mock.MOCK_BALLS.filter((b) => b.seq > since);
-  }
+  if (USE_MOCK) return mockApi.getBalls(matchId, since);
   const id = encodeURIComponent(matchId);
   const s = encodeURIComponent(since);
   const data = await get(`/api/matches/${id}/balls?since=${s}`);
@@ -52,53 +32,33 @@ export async function getBalls(matchId, since = 0) {
 }
 
 export async function submitPrediction(matchId, { innings, over, bucket }) {
-  if (USE_MOCK) {
-    return { prediction: { matchId, innings, over, bucket, points: 0, scored: false } };
-  }
+  if (USE_MOCK) return mockApi.submitPrediction(matchId, { innings, over, bucket });
   const id = encodeURIComponent(matchId);
   return post(`/api/matches/${id}/predictions`, { innings, over, bucket });
 }
 
 export async function getLeaderboard(matchId) {
-  if (USE_MOCK) {
-    const mock = await loadMock();
-    return mock.MOCK_LEADERBOARD;
-  }
+  if (USE_MOCK) return mockApi.getLeaderboard(matchId);
   const id = encodeURIComponent(matchId);
   const data = await get(`/api/matches/${id}/leaderboard`);
   return data?.leaderboard || [];
 }
 
 export async function sendChat(matchId, text) {
-  if (USE_MOCK) {
-    return {
-      message: {
-        id: String(Date.now()),
-        matchId,
-        userId: 'mock-fan',
-        userName: 'Test Fan',
-        text,
-        createdAt: new Date().toISOString(),
-      },
-    };
-  }
+  if (USE_MOCK) return mockApi.sendChat(matchId, text);
   const id = encodeURIComponent(matchId);
   return post(`/api/matches/${id}/chat`, { text });
 }
 
 export async function askMatch(matchId, question) {
-  if (USE_MOCK) {
-    return 'Demo Match: India are 21/1 after 1.0 overs (RR 21). Top scorer: R. Sharma (11).';
-  }
+  if (USE_MOCK) return mockApi.askMatch(matchId, question);
   const id = encodeURIComponent(matchId);
   const data = await post(`/api/matches/${id}/ask`, { question });
   return data?.answer || '';
 }
 
 export async function simulate(matchId, action = 'step') {
-  if (USE_MOCK) {
-    return { running: action === 'start', matchId };
-  }
+  if (USE_MOCK) return mockApi.simulate(matchId, action);
   const id = encodeURIComponent(matchId);
   return post(`/api/matches/${id}/simulate`, typeof action === 'string' ? { action } : action);
 }

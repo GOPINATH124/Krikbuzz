@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
+import { USE_MOCK } from '../config/env.js';
 import { getHealth } from '../services/api.js';
 
 export function useBackendHealth(intervalMs = 20000) {
-  const [status, setStatus] = useState('checking');
+  const [status, setStatus] = useState(USE_MOCK ? 'online' : 'checking');
 
   useEffect(() => {
+    if (USE_MOCK) {
+      setStatus('online');
+      return undefined;
+    }
+
     let active = true;
     let timerId = null;
 
