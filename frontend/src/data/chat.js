@@ -1,0 +1,17 @@
+export const CHAT_MESSAGES = [
+  { id: 'c1', matchId: 'demo', userId: 'f1', userName: 'Aarav', text: 'What a cracking start!', createdAt: '2026-12-23T19:31:00Z' },
+  { id: 'c2', matchId: 'demo', userId: 'f2', userName: 'Priya', text: 'MUM looking unstoppable today.', createdAt: '2026-12-23T19:32:00Z' },
+  { id: 'c3', matchId: 'demo', userId: 'sys', userName: 'System', text: 'WICKET! A. Verma clean bowled!', createdAt: '2026-12-23T19:33:00Z' },
+  { id: 'c4', matchId: 'demo', userId: 'f3', userName: 'Rohan', text: 'Huge breakthrough for Delhi!', createdAt: '2026-12-23T19:34:00Z' },
+  { id: 'c5', matchId: 'demo', userId: 'f4', userName: 'Meera', text: 'Wait for S. Iyer to settle in.', createdAt: '2026-12-23T19:35:00Z' },
+  { id: 'c6', matchId: 'demo', userId: 'f5', userName: 'Kabir', text: 'Predicting 11+ this over!', createdAt: '2026-12-23T19:36:00Z' },
+  { id: 'c7', matchId: 'demo', userId: 'f6', userName: 'Ananya', text: 'That six went into the second tier!', createdAt: '2026-12-23T19:37:00Z' },
+  { id: 'c8', matchId: 'demo', userId: 'f7', userName: 'Dev', text: 'Run rate is flying above 10.', createdAt: '2026-12-23T19:38:00Z' },
+  { id: 'c9', matchId: 'demo', userId: 'sys', userName: 'System', text: 'WICKET! Another sharp delivery!', createdAt: '2026-12-23T19:39:00Z' },
+  { id: 'c10', matchId: 'demo', userId: 'f8', userName: 'Zoya', text: 'Bowling change worked immediately.', createdAt: '2026-12-23T19:40:00Z' },
+  { id: 'c11', matchId: 'demo', userId: 'f9', userName: 'Vikram', text: 'Powerplay has been pure fireworks.', createdAt: '2026-12-23T19:41:00Z' },
+  { id: 'c12', matchId: 'demo', userId: 'f10', userName: 'Neha', text: 'Can they cross 200?', createdAt: '2026-12-23T19:42:00Z' },
+  { id: 'c13', matchId: 'demo', userId: 'f11', userName: 'Arjun', text: 'My 6-10 prediction landed!', createdAt: '2026-12-23T19:43:00Z' },
+  { id: 'c14', matchId: 'demo', userId: 'f12', userName: 'Sara', text: 'Great match centre feed!', createdAt: '2026-12-23T19:44:00Z' },
+  { id: 'c15', matchId: 'demo', userId: 'f1', userName: 'Aarav', text: 'Next over is going to be key.', createdAt: '2026-12-23T19:45:00Z' },
+];

@@ -1,0 +1,78 @@
+import { TEAMS } from './teams.js';
+
+const t = (code) => TEAMS.find((team) => team.code === code);
+
+export const MATCHES = [
+  {
+    id: 'demo',
+    status: 'live',
+    teams: { home: t('MUM'), away: t('DEL') },
+    venue: 'Wankhede Arena, Mumbai',
+    startTime: '2026-12-23T19:30:00+05:30',
+    format: 'T20',
+    resultText: 'Live — 1st Innings',
+  },
+  {
+    id: 'up-1',
+    status: 'upcoming',
+    teams: { home: t('BLR'), away: t('CHE') },
+    venue: 'Chinnaswamy Bowl, Bengaluru',
+    startTime: '2026-12-24T19:30:00+05:30',
+    format: 'T20',
+    resultText: 'Starts tomorrow at 19:30 IST',
+  },
+  {
+    id: 'up-2',
+    status: 'upcoming',
+    teams: { home: t('KOL'), away: t('HYD') },
+    venue: 'Eden Gardens, Kolkata',
+    startTime: '2026-12-25T15:30:00+05:30',
+    format: 'T20',
+    resultText: 'Starts Fri at 15:30 IST',
+  },
+  {
+    id: 'up-3',
+    status: 'upcoming',
+    teams: { home: t('RAJ'), away: t('PUN') },
+    venue: 'Sawai Mansingh, Jaipur',
+    startTime: '2026-12-26T19:30:00+05:30',
+    format: 'T20',
+    resultText: 'Starts Sat at 19:30 IST',
+  },
+  {
+    id: 'comp-1',
+    status: 'completed',
+    teams: { home: t('CHE'), away: t('KOL') },
+    venue: 'Chepauk Stadium, Chennai',
+    startTime: '2026-12-21T19:30:00+05:30',
+    format: 'T20',
+    resultText: 'Chennai Chargers won by 18 runs',
+  },
+  {
+    id: 'comp-2',
+    status: 'completed',
+    teams: { home: t('HYD'), away: t('BLR') },
+    venue: 'Uppal Stadium, Hyderabad',
+    startTime: '2026-12-20T19:30:00+05:30',
+    format: 'T20',
+    resultText: 'Bengaluru Royals won by 5 wickets',
+  },
+  {
+    id: 'comp-3',
+    status: 'completed',
+    teams: { home: t('PUN'), away: t('MUM') },
+    venue: 'PCA Stadium, Mohali',
+    startTime: '2026-12-19T19:30:00+05:30',
+    format: 'T20',
+    resultText: 'Mumbai Mavericks won by 24 runs',
+  },
+  {
+    id: 'comp-4',
+    status: 'completed',
+    teams: { home: t('DEL'), away: t('RAJ') },
+    venue: 'Kotla Ground, Delhi',
+    startTime: '2026-12-18T19:30:00+05:30',
+    format: 'T20',
+    resultText: 'Delhi Strikers won by 7 wickets',
+  },
+];
