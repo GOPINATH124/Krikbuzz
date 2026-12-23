@@ -1,8 +1,17 @@
 import { Router } from 'express';
 import { matchStore } from '../services/matchStore.js';
 import { predictionStore } from '../services/predictionStore.js';
+import { chatStore } from '../services/chatStore.js';
+import { moderateMessage, sanitizeChatText } from '../services/moderation.js';
+import { createSlidingWindowLimiter } from '../utils/rateLimiter.js';
+import { wsHub } from '../ws/hub.js';
 import { computeScoreboard, countLegalBalls, VALID_BUCKETS } from '../utils/scoring.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+
+export const chatRateLimiter = createSlidingWindowLimiter({
+  windowMs: 10000,
+  maxRequests: 5,
+});
 import {
   emitNextBall,
   isSimulatorRunning,
@@ -134,6 +143,46 @@ matchesRouter.get('/:id/leaderboard', async (req, res, next) => {
 
     const leaderboard = await predictionStore.getLeaderboard(match._id);
     return res.json({ leaderboard });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+matchesRouter.post('/:id/chat', requireAuth, chatRateLimiter, async (req, res, next) => {
+  try {
+    const match = await matchStore.findMatchById(req.params.id);
+    if (!match) {
+      const err = new Error('Match not found');
+      err.status = 404;
+      err.code = 'MATCH_NOT_FOUND';
+      return next(err);
+    }
+
+    const sanitized = sanitizeChatText(req.body?.text);
+    if (!sanitized) {
+      const err = new Error('text is required');
+      err.status = 400;
+      err.code = 'VALIDATION_ERROR';
+      return next(err);
+    }
+
+    const mod = await moderateMessage(sanitized);
+    if (!mod.allowed) {
+      const err = new Error(mod.reason || 'Message rejected by moderation');
+      err.status = 422;
+      err.code = 'MODERATION_REJECTED';
+      return next(err);
+    }
+
+    const message = await chatStore.addMessage({
+      matchId: match._id,
+      userId: req.user.id,
+      userName: req.user.name,
+      text: sanitized,
+    });
+
+    wsHub.publishChat(match._id, message);
+    return res.status(201).json({ message });
   } catch (err) {
     return next(err);
   }

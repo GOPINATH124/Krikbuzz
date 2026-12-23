@@ -182,6 +182,27 @@ class WsHub {
     }
   }
 
+  publishChat(matchId, message) {
+    const room = this.rooms.get(matchId);
+    if (!room || room.size === 0) return;
+
+    const payload = JSON.stringify({
+      type: 'chat',
+      id: String(message._id),
+      matchId: message.matchId,
+      userId: message.userId,
+      userName: message.userName,
+      text: message.text,
+      createdAt: message.createdAt || new Date().toISOString(),
+    });
+
+    for (const client of room) {
+      if (client.ws.readyState === WebSocket.OPEN) {
+        client.ws.send(payload);
+      }
+    }
+  }
+
   close() {
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer);
