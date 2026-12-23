@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { matchStore } from '../services/matchStore.js';
-import { computeScoreboard } from '../utils/scoring.js';
+import { predictionStore } from '../services/predictionStore.js';
+import { computeScoreboard, countLegalBalls, VALID_BUCKETS } from '../utils/scoring.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {
   emitNextBall,
@@ -50,6 +51,89 @@ matchesRouter.get('/:id/balls', async (req, res, next) => {
     const balls = await matchStore.getBallsSince(match._id, since);
 
     return res.json({ balls });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+matchesRouter.post('/:id/predictions', requireAuth, async (req, res, next) => {
+  try {
+    const match = await matchStore.findMatchById(req.params.id);
+    if (!match) {
+      const err = new Error('Match not found');
+      err.status = 404;
+      err.code = 'MATCH_NOT_FOUND';
+      return next(err);
+    }
+
+    const { innings, over, bucket } = req.body || {};
+    if (!Number.isInteger(innings) || innings < 1) {
+      const err = new Error('innings must be a positive integer');
+      err.status = 400;
+      err.code = 'VALIDATION_ERROR';
+      return next(err);
+    }
+    if (!Number.isInteger(over) || over < 0) {
+      const err = new Error('over must be a non-negative integer');
+      err.status = 400;
+      err.code = 'VALIDATION_ERROR';
+      return next(err);
+    }
+    if (!VALID_BUCKETS.includes(bucket)) {
+      const err = new Error('bucket must be "0-5", "6-10", or "11+"');
+      err.status = 400;
+      err.code = 'VALIDATION_ERROR';
+      return next(err);
+    }
+
+    const currentInnings = match.currentInnings || 1;
+    const inningsBalls = await matchStore.getInningsBalls(match._id, currentInnings);
+    const legalBalls = countLegalBalls(inningsBalls);
+    const currentOver = Math.floor(legalBalls / 6);
+    const hasStartedCurrentOver = inningsBalls.some((b) => b.over === currentOver);
+    const nextOver = hasStartedCurrentOver ? currentOver + 1 : currentOver;
+
+    if (innings < currentInnings || (innings === currentInnings && over < nextOver)) {
+      const err = new Error('Over has already started and is locked for predictions');
+      err.status = 409;
+      err.code = 'OVER_LOCKED';
+      return next(err);
+    }
+
+    if (innings !== currentInnings || over !== nextOver) {
+      const err = new Error(`Predictions are only allowed for the next over (${nextOver})`);
+      err.status = 400;
+      err.code = 'INVALID_OVER';
+      return next(err);
+    }
+
+    const prediction = await predictionStore.createPrediction({
+      matchId: match._id,
+      userId: req.user.id,
+      userName: req.user.name,
+      innings,
+      over,
+      bucket,
+    });
+
+    return res.status(201).json({ prediction });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+matchesRouter.get('/:id/leaderboard', async (req, res, next) => {
+  try {
+    const match = await matchStore.findMatchById(req.params.id);
+    if (!match) {
+      const err = new Error('Match not found');
+      err.status = 404;
+      err.code = 'MATCH_NOT_FOUND';
+      return next(err);
+    }
+
+    const leaderboard = await predictionStore.getLeaderboard(match._id);
+    return res.json({ leaderboard });
   } catch (err) {
     return next(err);
   }

@@ -1,7 +1,8 @@
 import { matchStore } from './matchStore.js';
 import { wsHub } from '../ws/hub.js';
 import { triggerAsyncCommentary } from './commentary.js';
-import { calculateWickets, countLegalBalls, isLegalBall } from '../utils/scoring.js';
+import { scoreOverAndBroadcast } from './predictionScoring.js';
+import { calculateRunsPerOver, calculateWickets, countLegalBalls, isLegalBall } from '../utils/scoring.js';
 
 const BATTERS = ['R. Sharma', 'V. Kohli', 'S. Gill', 'S. Yadav', 'H. Pandya', 'R. Jadeja'];
 const BOWLERS = ['P. Cummins', 'M. Starc', 'J. Hazlewood', 'A. Zampa', 'M. Marsh'];
@@ -105,6 +106,14 @@ export async function emitNextBall(matchId = 'demo', overrides = {}) {
   // Advance innings/loop if this ball completed the innings.
   const updatedLegal = legalBalls + (isLegalBall(ball) ? 1 : 0);
   const updatedWickets = wickets + (ball.wicket ? 1 : 0);
+
+  // Score predictions when an over completes (6 legal balls).
+  if (isLegalBall(ball) && updatedLegal % 6 === 0) {
+    const allInningsBalls = [...inningsBalls, ball];
+    const runsByOver = calculateRunsPerOver(allInningsBalls);
+    const overRuns = runsByOver[String(over)] || 0;
+    await scoreOverAndBroadcast(matchId, innings, over, overRuns);
+  }
   if (updatedWickets >= 10 || updatedLegal >= 120) {
     if (innings === 1) {
       await matchStore.updateMatch(matchId, { currentInnings: 2 });

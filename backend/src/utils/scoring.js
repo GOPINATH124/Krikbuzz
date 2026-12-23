@@ -43,6 +43,27 @@ export function calculateRunsPerOver(balls = []) {
   return perOver;
 }
 
+export const VALID_BUCKETS = ['0-5', '6-10', '11+'];
+
+export function getBucketForRuns(runs = 0) {
+  if (runs <= 5) return '0-5';
+  if (runs <= 10) return '6-10';
+  return '11+';
+}
+
+// 10 points for exact bucket, 3 for adjacent bucket, 0 otherwise.
+export function scorePrediction(predictedBucket, actualRuns) {
+  const actualBucket = getBucketForRuns(actualRuns);
+  const predIdx = VALID_BUCKETS.indexOf(predictedBucket);
+  const actualIdx = VALID_BUCKETS.indexOf(actualBucket);
+  if (predIdx === -1 || actualIdx === -1) return 0;
+
+  const distance = Math.abs(predIdx - actualIdx);
+  if (distance === 0) return 10;
+  if (distance === 1) return 3;
+  return 0;
+}
+
 export function computeScoreboard(balls = [], innings = null) {
   const filtered =
     innings === null ? balls : balls.filter((b) => b.innings === innings);

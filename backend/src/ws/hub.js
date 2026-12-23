@@ -165,6 +165,23 @@ class WsHub {
     }
   }
 
+  publishLeaderboard(matchId, leaderboard) {
+    const room = this.rooms.get(matchId);
+    if (!room || room.size === 0) return;
+
+    const payload = JSON.stringify({
+      type: 'leaderboard',
+      matchId,
+      leaderboard,
+    });
+
+    for (const client of room) {
+      if (client.ws.readyState === WebSocket.OPEN) {
+        client.ws.send(payload);
+      }
+    }
+  }
+
   close() {
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer);
