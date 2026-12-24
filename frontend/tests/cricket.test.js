@@ -12,6 +12,14 @@ import {
   batterStats,
   bowlerStats,
   recentOvers,
+  buildScorecard,
+  buildBowling,
+  currentBatters,
+  partnership,
+  boundaryCounts,
+  topScorer,
+  bestBowler,
+  runRateByOver,
 } from '../src/utils/cricket.js';
 
 describe('cricket.js pure functions', () => {
@@ -80,5 +88,50 @@ describe('cricket.js pure functions', () => {
     expect(b.wickets).toBe(1);
     expect(b.runsConceded).toBe(5);
     expect(recentOvers(balls, 1)).toEqual([['0', '4', 'Wd', 'W']]);
+  });
+
+  it('currentBatters swaps striker on odd run and end of over, wide does not swap', () => {
+    const balls = [
+      { innings: 1, over: 0, ballInOver: 1, runs: 1, extras: null, wicket: null, batter: 'A', bowler: 'X' },
+      { innings: 1, over: 0, ballInOver: 2, runs: 0, extras: { type: 'wide', runs: 1 }, wicket: null, batter: 'B', bowler: 'X' },
+    ];
+    // After 1 run by A, B is on strike; wide does not swap striker back.
+    expect(currentBatters(balls).striker).toBe('B');
+
+    const fullOver = [
+      { innings: 1, over: 0, ballInOver: 1, runs: 0, extras: null, wicket: null, batter: 'A', bowler: 'X' },
+      { innings: 1, over: 0, ballInOver: 2, runs: 0, extras: null, wicket: null, batter: 'A', bowler: 'X' },
+      { innings: 1, over: 0, ballInOver: 3, runs: 0, extras: null, wicket: null, batter: 'A', bowler: 'X' },
+      { innings: 1, over: 0, ballInOver: 4, runs: 0, extras: null, wicket: null, batter: 'A', bowler: 'X' },
+      { innings: 1, over: 0, ballInOver: 5, runs: 0, extras: null, wicket: null, batter: 'A', bowler: 'X' },
+      { innings: 1, over: 0, ballInOver: 6, runs: 0, extras: null, wicket: null, batter: 'A', bowler: 'X' },
+    ];
+    // End of over swaps striker from A to non-striker.
+    expect(currentBatters(fullOver).striker).toBe(null);
+  });
+
+  it('buildScorecard handles no-ball + 4 (5 team, 4 batter), fall of wickets, and stats helpers', () => {
+    const balls = [
+      { innings: 1, over: 0, ballInOver: 1, runs: 4, extras: { type: 'noball', runs: 1 }, wicket: null, batter: 'A', bowler: 'X' },
+      { innings: 1, over: 0, ballInOver: 1, runs: 6, extras: null, wicket: null, batter: 'A', bowler: 'X' },
+      { innings: 1, over: 0, ballInOver: 2, runs: 0, extras: null, wicket: { kind: 'bowled', playerOut: 'A' }, batter: 'A', bowler: 'X' },
+      { innings: 1, over: 0, ballInOver: 3, runs: 2, extras: null, wicket: null, batter: 'B', bowler: 'X' },
+    ];
+
+    const sc = buildScorecard(balls, 1);
+    expect(sc.total.runs).toBe(13);
+    expect(sc.batters[0].runs).toBe(10); // 4 off no-ball + 6
+    expect(sc.extras.noballs).toBe(1);
+    expect(sc.fallOfWickets).toEqual([{ wicketNo: 1, score: 11, over: '0.2', batter: 'A' }]);
+
+    const bowl = buildBowling(balls, 1);
+    expect(bowl[0].overs).toBe('0.3');
+    expect(bowl[0].wickets).toBe(1);
+
+    expect(partnership(balls)).toEqual({ runs: 2, balls: 1 });
+    expect(boundaryCounts(balls)).toEqual({ fours: 1, sixes: 1 });
+    expect(topScorer(balls).name).toBe('A');
+    expect(bestBowler(balls).name).toBe('X');
+    expect(runRateByOver(balls, 1)).toEqual([{ over: 1, runs: 13, runRate: 26 }]);
   });
 });
