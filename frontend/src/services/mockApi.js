@@ -3,14 +3,17 @@ import { getToken } from './tokenStore.js';
 import { MATCHES } from '../data/matches.js';
 import { DEMO_BALLS, makeBalls } from '../data/balls.js';
 import { LEADERBOARD } from '../data/leaderboard.js';
+import { PREDICTIONS_HISTORY } from '../data/predictions.js';
 import {
   batterStats,
   formatOvers,
   legalBallCount,
+  overRuns,
   runRate,
   totalRuns,
   wickets,
 } from '../utils/cricket.js';
+import { BUCKETS, overStatus, scorePrediction } from '../utils/predictions.js';
 
 let mockDelayMs = 350;
 export function setMockDelay(ms) {
@@ -26,7 +29,9 @@ const mockState = {
     { id: 'u-fan', email: 'fan@krikbuzz.local', password: 'fan12345', name: 'Demo Fan', role: 'fan' },
     { id: 'u-admin', email: 'admin@krikbuzz.local', password: 'AdminPass123', name: 'Demo Admin', role: 'admin' },
   ],
-  predictions: new Set(),
+  predictions: [],
+  scoredHistory: [...PREDICTIONS_HISTORY],
+  extraPointsByUser: new Map(),
   chatTimestamps: [],
   simRunning: false,
   balls: [...DEMO_BALLS],
@@ -37,7 +42,9 @@ export function resetMockState() {
     { id: 'u-fan', email: 'fan@krikbuzz.local', password: 'fan12345', name: 'Demo Fan', role: 'fan' },
     { id: 'u-admin', email: 'admin@krikbuzz.local', password: 'AdminPass123', name: 'Demo Admin', role: 'admin' },
   ];
-  mockState.predictions.clear();
+  mockState.predictions = [];
+  mockState.scoredHistory = [...PREDICTIONS_HISTORY];
+  mockState.extraPointsByUser.clear();
   mockState.chatTimestamps = [];
   mockState.simRunning = false;
   mockState.balls = [...DEMO_BALLS];
@@ -48,6 +55,35 @@ function getCurrentMockUser() {
   if (!token) return null;
   if (token === 'mock-token-admin') return mockState.users[1];
   return mockState.users.find((u) => `mock-token-${u.id}` === token) || mockState.users[0];
+}
+
+// Score any unscored predictions whose over now has 6 legal balls.
+function scoreCompletedMockOvers() {
+  for (const pred of mockState.predictions) {
+    if (pred.scored) continue;
+    const status = overStatus(mockState.balls, pred.innings, pred.over);
+    if (status === 'scored') {
+      const actualRuns = overRuns(
+        mockState.balls.filter((b) => (b.innings || 1) === pred.innings),
+        pred.over
+      );
+      const pts = scorePrediction(pred.bucket, actualRuns);
+      pred.scored = true;
+      pred.points = pts;
+      pred.actualRuns = actualRuns;
+      mockState.extraPointsByUser.set(
+        pred.userId,
+        (mockState.extraPointsByUser.get(pred.userId) || 0) + pts
+      );
+      mockState.scoredHistory.unshift({
+        innings: pred.innings,
+        over: pred.over,
+        bucket: pred.bucket,
+        actualRuns,
+        points: pts,
+      });
+    }
+  }
 }
 
 export const mockApi = {
@@ -111,25 +147,70 @@ export const mockApi = {
   async submitPrediction(matchId, { innings, over, bucket }) {
     await wait();
     const user = getCurrentMockUser();
-    if (!user) throw new ApiError({ status: 401, message: 'Authentication required' });
-
-    const currentOver = Math.floor(legalBallCount(mockState.balls) / 6);
-    if (over <= currentOver) {
-      throw new ApiError({ status: 409, message: 'Over has already started and is locked' });
+    if (!user) {
+      throw new ApiError({ status: 401, message: 'Authentication required' });
+    }
+    if (!BUCKETS.includes(bucket)) {
+      throw new ApiError({ status: 400, message: 'Bucket must be "0-5", "6-10", or "11+"' });
     }
 
-    const key = `${matchId}:${user.id}:${innings}:${over}`;
-    if (mockState.predictions.has(key)) {
-      throw new ApiError({ status: 409, message: 'You have already predicted this over' });
+    const status = overStatus(mockState.balls, innings, over);
+    if (status !== 'open') {
+      throw new ApiError({ status: 409, message: 'This over has already started' });
     }
 
-    mockState.predictions.add(key);
-    return { prediction: { matchId, userId: user.id, innings, over, bucket, points: 0, scored: false } };
+    const duplicate = mockState.predictions.some(
+      (p) =>
+        p.matchId === matchId &&
+        p.userId === user.id &&
+        p.innings === innings &&
+        p.over === over
+    );
+    if (duplicate) {
+      throw new ApiError({ status: 409, message: 'You already predicted this over' });
+    }
+
+    const prediction = {
+      matchId,
+      userId: user.id,
+      userName: user.name,
+      innings,
+      over,
+      bucket,
+      points: 0,
+      scored: false,
+    };
+    mockState.predictions.push(prediction);
+    return { prediction };
   },
 
   async getLeaderboard() {
     await wait();
-    return LEADERBOARD;
+    scoreCompletedMockOvers();
+
+    const rows = LEADERBOARD.map((e) => ({ ...e }));
+    const user = getCurrentMockUser();
+    if (user && !rows.some((r) => r.userId === user.id)) {
+      rows.push({
+        rank: rows.length + 1,
+        userId: user.id,
+        name: user.name,
+        points: mockState.extraPointsByUser.get(user.id) || 0,
+      });
+    } else if (user) {
+      const entry = rows.find((r) => r.userId === user.id);
+      if (entry) entry.points += mockState.extraPointsByUser.get(user.id) || 0;
+    }
+
+    rows.sort((a, b) => b.points - a.points || String(a.userId).localeCompare(String(b.userId)));
+
+    // Assign competition ranking with consistent ties.
+    return rows.map((row, idx) => ({
+      rank: idx > 0 && rows[idx - 1].points === row.points ? rows[idx - 1].rank : idx + 1,
+      userId: row.userId,
+      name: row.name,
+      points: row.points,
+    }));
   },
 
   async sendChat(matchId, text) {
@@ -205,6 +286,7 @@ export const mockApi = {
       const last = mockState.balls[mockState.balls.length - 1];
       const next = makeBalls(matchId, 1, (last?.seq || 0) + 1, legalBallCount(mockState.balls))[0];
       mockState.balls.push(next);
+      scoreCompletedMockOvers();
       return { running: mockState.simRunning, ball: next };
     }
     return { running: mockState.simRunning };
