@@ -1,21 +1,24 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Bell,
   Home,
+  LogIn,
+  LogOut,
   MessageSquare,
   MoreHorizontal,
   Radio,
   Search,
+  Shield,
   Sparkles,
   Target,
   Trophy,
   User,
-  LogIn,
 } from 'lucide-react';
 import { BackendBanner } from '../common/BackendBanner.jsx';
 import { BottomSheet } from '../common/BottomSheet.jsx';
 import { Button } from '../common/Button.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 export const DESKTOP_NAV_ITEMS = [
   { to: '/', label: 'Home' },
@@ -37,7 +40,6 @@ const MOBILE_TABS = [
 const MORE_ITEMS = [
   { to: '/chat', label: 'Fan Chat', icon: MessageSquare },
   { to: '/ask', label: 'Ask the Match', icon: Sparkles },
-  { to: '/login', label: 'Login / Signup', icon: LogIn },
 ];
 
 function CricketBallIcon() {
@@ -50,10 +52,65 @@ function CricketBallIcon() {
   );
 }
 
+function getInitials(name = 'U') {
+  const parts = String(name).trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return String(name).slice(0, 2).toUpperCase();
+}
+
 export function AppShell() {
+  const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const moreBtnRef = useRef(null);
+  const avatarBtnRef = useRef(null);
+  const menuRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+
+    function handleClickOutside(e) {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target) &&
+        !avatarBtnRef.current?.contains(e.target)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        avatarBtnRef.current?.focus();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const items = [...(menuRef.current?.querySelectorAll('[role="menuitem"]') || [])];
+        if (items.length === 0) return;
+        e.preventDefault();
+        const idx = items.indexOf(document.activeElement);
+        const nextIdx =
+          e.key === 'ArrowDown'
+            ? (idx + 1) % items.length
+            : (idx - 1 + items.length) % items.length;
+        items[nextIdx].focus();
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  function handleLogout() {
+    setMenuOpen(false);
+    setMoreOpen(false);
+    logout();
+    navigate('/');
+  }
 
   return (
     <div className="app-shell">
@@ -71,28 +128,105 @@ export function AppShell() {
           </NavLink>
 
           <nav className="desktop-nav" aria-label="Main navigation">
-            {DESKTOP_NAV_ITEMS.map(({ to, label }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-              >
-                {label}
-              </NavLink>
-            ))}
+            {DESKTOP_NAV_ITEMS.filter((item) => !(isAuthenticated && item.to === '/login')).map(
+              ({ to, label }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/'}
+                  className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+                >
+                  {label}
+                </NavLink>
+              )
+            )}
           </nav>
 
-          <div className="header-actions">
+          <div className="header-actions" style={{ position: 'relative' }}>
             <Button variant="icon" aria-label="Search matches" onClick={() => navigate('/live')}>
               <Search size={18} />
             </Button>
             <Button variant="icon" aria-label="Notifications" onClick={() => navigate('/live')}>
               <Bell size={18} />
             </Button>
-            <Button variant="icon" aria-label="Account profile" onClick={() => navigate('/login')}>
-              <User size={18} />
-            </Button>
+
+            {isAuthenticated ? (
+              <>
+                <button
+                  ref={avatarBtnRef}
+                  type="button"
+                  aria-label="User menu"
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen((o) => !o)}
+                  className="initials-avatar"
+                  style={{ width: 38, height: 38, cursor: 'pointer', borderColor: 'var(--accent)' }}
+                >
+                  {getInitials(user?.name)}
+                </button>
+
+                {menuOpen ? (
+                  <div
+                    ref={menuRef}
+                    role="menu"
+                    style={{
+                      position: 'absolute',
+                      top: '48px',
+                      right: 0,
+                      minWidth: 200,
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--line)',
+                      borderRadius: '14px',
+                      padding: 'var(--space-2)',
+                      boxShadow: 'var(--card-shadow)',
+                      display: 'grid',
+                      gap: 4,
+                      zIndex: 60,
+                    }}
+                  >
+                    <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--line)' }}>
+                      <div style={{ fontWeight: 700, fontSize: 'var(--text-sm)' }}>
+                        {user?.name || 'Fan'}
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          color: isAdmin ? 'var(--gold)' : 'var(--accent)',
+                        }}
+                      >
+                        {isAdmin ? 'Admin' : 'Fan'}
+                      </span>
+                    </div>
+
+                    {isAdmin ? (
+                      <NavLink
+                        to="/admin"
+                        role="menuitem"
+                        className="nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <Shield size={15} /> Admin panel
+                      </NavLink>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="nav-link"
+                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
+                      onClick={handleLogout}
+                    >
+                      <LogOut size={15} /> Logout
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <Button variant="icon" aria-label="Account profile" onClick={() => navigate('/login')}>
+                <User size={18} />
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -146,6 +280,46 @@ export function AppShell() {
               <span>{label}</span>
             </NavLink>
           ))}
+
+          {isAuthenticated ? (
+            <>
+              {isAdmin ? (
+                <NavLink
+                  to="/admin"
+                  onClick={() => setMoreOpen(false)}
+                  className="nav-link"
+                  style={{ border: '1px solid var(--line)', borderRadius: '12px' }}
+                >
+                  <Shield size={17} />
+                  <span>Admin panel</span>
+                </NavLink>
+              ) : null}
+              <button
+                type="button"
+                className="nav-link"
+                onClick={handleLogout}
+                style={{
+                  border: '1px solid var(--line)',
+                  borderRadius: '12px',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                }}
+              >
+                <LogOut size={17} />
+                <span>Logout ({user?.name})</span>
+              </button>
+            </>
+          ) : (
+            <NavLink
+              to="/login"
+              onClick={() => setMoreOpen(false)}
+              className="nav-link"
+              style={{ border: '1px solid var(--line)', borderRadius: '12px' }}
+            >
+              <LogIn size={17} />
+              <span>Login / Signup</span>
+            </NavLink>
+          )}
         </div>
       </BottomSheet>
     </div>
