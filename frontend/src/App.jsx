@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { AdminRoute } from './components/common/AdminRoute.jsx';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { LiveMatchesPage } from './pages/LiveMatchesPage.jsx';
@@ -29,7 +30,14 @@ export function App() {
             <Route path="/ask" element={<AskPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
-            <Route path="/admin" element={<AdminPage />} />
+            <Route
+              path="/admin"
+              element={
+                <AdminRoute>
+                  <AdminPage />
+                </AdminRoute>
+              }
+            />
             {import.meta.env.DEV ? <Route path="/styleguide" element={<StyleguidePage />} /> : null}
             <Route path="*" element={<NotFoundPage />} />
           </Route>
