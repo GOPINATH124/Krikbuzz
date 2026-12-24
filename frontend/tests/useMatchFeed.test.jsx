@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+
+vi.mock('../src/config/env.js', () => ({
+  API_URL: 'http://localhost:4000',
+  WS_URL: 'ws://localhost:4000',
+  USE_MOCK: true,
+}));
+
 import { mergeBallsUnique, useMatchFeed } from '../src/hooks/useMatchFeed.js';
 import { resetMockState, setMockDelay } from '../src/services/mockApi.js';
 
@@ -40,6 +47,8 @@ describe('useMatchFeed & mergeBallsUnique', () => {
 
     await act(async () => {
       root.render(<Harness />);
+    });
+    await act(async () => {
       await vi.advanceTimersByTimeAsync(10);
     });
 
