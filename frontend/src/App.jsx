@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext.jsx';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { LiveMatchesPage } from './pages/LiveMatchesPage.jsx';
@@ -15,24 +16,26 @@ import { NotFoundPage } from './pages/NotFoundPage.jsx';
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/live" element={<LiveMatchesPage />} />
-          <Route path="/match/:id" element={<MatchCentrePage />} />
-          <Route path="/predictions" element={<PredictionsPage />} />
-          <Route path="/leaderboard" element={<LeaderboardPage />} />
-          <Route path="/chat" element={<ChatPage />} />
-          <Route path="/ask" element={<AskPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          {import.meta.env.DEV ? <Route path="/styleguide" element={<StyleguidePage />} /> : null}
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/live" element={<LiveMatchesPage />} />
+            <Route path="/match/:id" element={<MatchCentrePage />} />
+            <Route path="/predictions" element={<PredictionsPage />} />
+            <Route path="/leaderboard" element={<LeaderboardPage />} />
+            <Route path="/chat" element={<ChatPage />} />
+            <Route path="/ask" element={<AskPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            {import.meta.env.DEV ? <Route path="/styleguide" element={<StyleguidePage />} /> : null}
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 
