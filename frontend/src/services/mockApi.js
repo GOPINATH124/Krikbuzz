@@ -37,6 +37,7 @@ const mockState = {
   scoredHistory: [...PREDICTIONS_HISTORY],
   extraPointsByUser: new Map(),
   chatTimestamps: [],
+  failedLogins: [],
   simRunning: false,
   balls: [...DEMO_BALLS],
 };
@@ -50,6 +51,7 @@ export function resetMockState() {
   mockState.scoredHistory = [...PREDICTIONS_HISTORY];
   mockState.extraPointsByUser.clear();
   mockState.chatTimestamps = [];
+  mockState.failedLogins = [];
   mockState.simRunning = false;
   mockState.balls = [...DEMO_BALLS];
 }
@@ -112,11 +114,20 @@ export const mockApi = {
 
   async login({ email, password }) {
     await wait();
+    const now = Date.now();
+    mockState.failedLogins = mockState.failedLogins.filter((t) => t > now - 30000);
+    if (mockState.failedLogins.length >= 5) {
+      const retryAfter = Math.max(1, Math.ceil((mockState.failedLogins[0] + 30000 - now) / 1000));
+      throw new ApiError({ status: 429, message: 'Too many login attempts', retryAfter });
+    }
+
     const normalized = String(email || '').toLowerCase().trim();
     const user = mockState.users.find((u) => u.email === normalized && u.password === password);
     if (!user) {
+      mockState.failedLogins.push(now);
       throw new ApiError({ status: 401, message: 'Invalid email or password' });
     }
+    mockState.failedLogins = [];
     return {
       token: user.role === 'admin' ? 'mock-token-admin' : `mock-token-${user.id}`,
       user: { id: user.id, email: user.email, name: user.name, role: user.role },
