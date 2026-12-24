@@ -4,12 +4,16 @@ import { MATCHES } from '../data/matches.js';
 import { DEMO_BALLS, makeBalls } from '../data/balls.js';
 import { LEADERBOARD } from '../data/leaderboard.js';
 import { PREDICTIONS_HISTORY } from '../data/predictions.js';
+import { CHAT_MESSAGES } from '../data/chat.js';
 import {
   batterStats,
+  bestBowler,
+  boundaryCounts,
   formatOvers,
   legalBallCount,
   overRuns,
   runRate,
+  topScorer,
   totalRuns,
   wickets,
 } from '../utils/cricket.js';
@@ -213,10 +217,27 @@ export const mockApi = {
     }));
   },
 
+  async getChatMessages(matchId = 'demo') {
+    await wait();
+    return CHAT_MESSAGES.filter((m) => m.matchId === matchId).map((m) => ({
+      id: m.id,
+      userId: m.userId,
+      name: m.userName,
+      userName: m.userName,
+      text: m.text,
+      createdAt: m.createdAt,
+    }));
+  },
+
   async sendChat(matchId, text) {
     await wait();
     const user = getCurrentMockUser();
     if (!user) throw new ApiError({ status: 401, message: 'Authentication required' });
+
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean || clean.length > 200) {
+      throw new ApiError({ status: 400, message: 'Message must be between 1 and 200 characters' });
+    }
 
     const now = Date.now();
     mockState.chatTimestamps = mockState.chatTimestamps.filter((ts) => ts > now - 10000);
@@ -225,18 +246,19 @@ export const mockApi = {
       throw new ApiError({ status: 429, message: 'Rate limit exceeded', retryAfter });
     }
 
-    if (BANNED_REGEX.test(text)) {
-      throw new ApiError({ status: 422, message: 'Message rejected by moderation' });
+    if (BANNED_REGEX.test(clean)) {
+      throw new ApiError({ status: 422, message: 'Message blocked by moderation' });
     }
 
     mockState.chatTimestamps.push(now);
     return {
       message: {
-        id: `m-${now}`,
+        id: `m-${now}-${Math.random().toString(36).slice(2, 6)}`,
         matchId,
         userId: user.id,
+        name: user.name,
         userName: user.name,
-        text: String(text).trim(),
+        text: clean,
         createdAt: new Date(now).toISOString(),
       },
     };
@@ -245,31 +267,46 @@ export const mockApi = {
   async askMatch(_matchId, question) {
     await wait();
     const q = String(question || '').toLowerCase();
-    if (/world cup|weather|who will win/.test(q)) {
-      return 'I cannot answer that. I can only answer questions about this match using the live match data.';
+    if (/world cup|weather|who will win|president|recipe/.test(q)) {
+      return "I can only answer from this match's data, and I don't have that.";
     }
 
     const runs = totalRuns(mockState.balls);
     const wkts = wickets(mockState.balls);
     const legal = legalBallCount(mockState.balls);
+    const overs = formatOvers(legal);
     const rr = runRate(runs, legal);
-    const sixes = mockState.balls.filter((b) => b.runs === 6).length;
+    const bounds = boundaryCounts(mockState.balls);
+    const top = topScorer(mockState.balls);
+    const best = bestBowler(mockState.balls);
+    const lastOverNum =
+      mockState.balls.length > 0 ? mockState.balls[mockState.balls.length - 1].over : 0;
+    const lastOverTotal = overRuns(mockState.balls, lastOverNum);
 
-    const batters = [...new Set(mockState.balls.map((b) => b.batter))];
-    const top = batters
-      .map((name) => batterStats(mockState.balls, name))
-      .sort((a, b) => b.runs - a.runs)[0];
-
-    if (q.includes('top scorer')) {
-      return `Top scorer is ${top.name} with ${top.runs} runs.`;
+    if (q.includes('top scorer') || q.includes('highest')) {
+      return top ? `The top scorer is ${top.name} with ${top.runs} runs.` : 'No runs scored yet.';
     }
-    if (q.includes('six')) {
-      return `There have been ${sixes} sixes so far.`;
+    if (q.includes('six') || q.includes('four') || q.includes('boundar')) {
+      return `There have been ${bounds.sixes} sixes and ${bounds.fours} fours so far.`;
     }
     if (q.includes('run rate')) {
-      return `Current run rate is ${rr}.`;
+      return `The current run rate is ${rr}.`;
     }
-    return `Score is ${runs}/${wkts} in ${formatOvers(legal)} overs (RR ${rr}), ${sixes} sixes, top scorer ${top.name} (${top.runs}).`;
+    if (q.includes('most wickets') || q.includes('best bowler') || q.includes('bowler')) {
+      return best
+        ? `${best.name} leads the bowling with ${best.wickets} wickets for ${best.runsConceded} runs.`
+        : 'No bowling figures yet.';
+    }
+    if (q.includes('last over')) {
+      return `Over ${lastOverNum + 1} has produced ${lastOverTotal} runs.`;
+    }
+    if (q.includes('wicket')) {
+      return `There have been ${wkts} wickets fallen so far.`;
+    }
+    if (q.includes('score')) {
+      return `The score is ${runs}/${wkts} after ${overs} overs (run rate ${rr}).`;
+    }
+    return "I can only answer from this match's data, and I don't have that.";
   },
 
   async simulate(matchId, action = 'step') {

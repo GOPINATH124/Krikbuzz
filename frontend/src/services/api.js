@@ -44,6 +44,11 @@ export async function getLeaderboard(matchId) {
   return data?.leaderboard || [];
 }
 
+export async function getChatMessages(matchId = 'demo') {
+  if (USE_MOCK) return mockApi.getChatMessages(matchId);
+  return [];
+}
+
 export async function sendChat(matchId, text) {
   if (USE_MOCK) return mockApi.sendChat(matchId, text);
   const id = encodeURIComponent(matchId);
