@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { AuthProvider } from '../src/context/AuthContext.jsx';
 import { Button } from '../src/components/common/Button.jsx';
 import { Chip } from '../src/components/common/Chip.jsx';
 import { BottomSheet } from '../src/components/common/BottomSheet.jsx';
@@ -86,9 +87,11 @@ describe('Base components & AppShell', () => {
   it('desktop navigation shows all seven items', () => {
     act(() => {
       root.render(
-        <MemoryRouter>
-          <AppShell />
-        </MemoryRouter>
+        <AuthProvider>
+          <MemoryRouter>
+            <AppShell />
+          </MemoryRouter>
+        </AuthProvider>
       );
     });
 
