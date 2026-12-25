@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'krikbuzz-shell-v1';
-const API_CACHE = 'krikbuzz-api-v1';
+const SHELL_CACHE = 'krikbuzz-shell-v2';
+const API_CACHE = 'krikbuzz-api-v2';
 const MAX_API_ENTRIES = 12;
 
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
@@ -9,6 +9,7 @@ function shouldCacheApi(request) {
   if (request.headers.get('Authorization')) return false;
 
   const url = new URL(request.url);
+  if (url.pathname.startsWith('/ws')) return false;
   if (
     url.pathname.startsWith('/api/auth/') ||
     url.pathname.includes('/chat') ||
@@ -58,8 +59,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  if (url.pathname.startsWith('/ws')) return;
 
-  // Stale-while-revalidate for public match list and ball history.
+  // Stale-while-revalidate for public match list and ball history (same or cross origin).
   if (shouldCacheApi(request)) {
     event.respondWith(
       caches.open(API_CACHE).then(async (cache) => {
@@ -80,10 +82,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin navigation/static shell fallback.
   if (url.origin === self.location.origin && !url.pathname.startsWith('/api/')) {
     event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).catch(() => caches.match('/index.html')))
+      caches
+        .match(request)
+        .then((cached) => cached || fetch(request).catch(() => caches.match('/index.html')))
     );
   }
 });
