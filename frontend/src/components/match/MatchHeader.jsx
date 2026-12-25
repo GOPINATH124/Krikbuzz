@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bell } from 'lucide-react';
 import { Button } from '../common/Button.jsx';
@@ -11,7 +12,7 @@ const STATUS_META = {
   offline: { label: 'Offline', color: 'var(--muted)' },
 };
 
-export function MatchHeader({ match, score, status = 'live', target = null, legalBallsLeft = null }) {
+export const MatchHeader = memo(function MatchHeader({ match, score, status = 'live', target = null, legalBallsLeft = null }) {
   const navigate = useNavigate();
   const [home, away] = match.teams;
   const meta = STATUS_META[status] || STATUS_META.offline;
@@ -86,4 +87,4 @@ export function MatchHeader({ match, score, status = 'live', target = null, lega
       ) : null}
     </header>
   );
-}
+});

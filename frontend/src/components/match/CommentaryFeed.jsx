@@ -1,10 +1,10 @@
-import { Fragment, useState } from 'react';
+import { Fragment, memo, useState } from 'react';
 import { Button } from '../common/Button.jsx';
 import { Skeleton } from '../common/Skeleton.jsx';
 import { BallDot } from './BallDot.jsx';
 import { totalRuns, wickets } from '../../utils/cricket.js';
 
-export function CommentaryFeed({ balls = [], pageSize = 60 }) {
+export const CommentaryFeed = memo(function CommentaryFeed({ balls = [], pageSize = 60 }) {
   const [visibleCount, setVisibleCount] = useState(pageSize);
 
   const ordered = [...balls].reverse();
@@ -86,4 +86,4 @@ export function CommentaryFeed({ balls = [], pageSize = 60 }) {
       ) : null}
     </div>
   );
-}
+});
