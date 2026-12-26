@@ -19,13 +19,33 @@ const PATTERN = [
  * Generate `count` realistic balls with strictly increasing seq.
  * Wides and no-balls do NOT advance ballInOver (the same legal delivery number is bowled again).
  */
-export function makeBalls(matchId = 'demo', count = 90, startSeq = 1, initialLegalCount = 0) {
+export function makeBalls(
+  matchId = 'demo',
+  count = 90,
+  startSeq = 1,
+  initialLegalCount = 0,
+  initialWickets = 0,
+  initialInnings = 1
+) {
   const balls = [];
   let legalCount = initialLegalCount;
+  let wicketCount = initialWickets;
+  let innings = initialInnings;
 
   for (let i = 0; i < count; i += 1) {
+    // Move to 2nd innings (and reset overs/wickets) after 10 wickets or 20 overs.
+    if (wicketCount >= 10 || legalCount >= 120) {
+      innings = innings === 1 ? 2 : 1;
+      legalCount = 0;
+      wicketCount = 0;
+    }
+
     const seq = startSeq + i;
-    const template = PATTERN[(seq - 1) % PATTERN.length];
+    const rawTemplate = PATTERN[(seq - 1) % PATTERN.length];
+    const template =
+      rawTemplate.wicket && wicketCount >= 10
+        ? { runs: 0, extras: null, wicket: null, commentary: 'Dot ball, defended back to the bowler.' }
+        : rawTemplate;
     const isExtraIllegal = template.extras?.type === 'wide' || template.extras?.type === 'noball';
 
     const over = Math.floor(legalCount / 6);
@@ -35,7 +55,7 @@ export function makeBalls(matchId = 'demo', count = 90, startSeq = 1, initialLeg
       type: 'ball',
       seq,
       matchId,
-      innings: 1,
+      innings,
       over,
       ballInOver,
       runs: template.runs,
@@ -48,6 +68,9 @@ export function makeBalls(matchId = 'demo', count = 90, startSeq = 1, initialLeg
 
     if (!isExtraIllegal) {
       legalCount += 1;
+    }
+    if (template.wicket) {
+      wicketCount += 1;
     }
   }
 

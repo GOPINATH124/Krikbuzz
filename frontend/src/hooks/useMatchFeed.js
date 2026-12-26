@@ -4,7 +4,7 @@ import { getBalls } from '../services/api.js';
 import { MatchSocket } from '../services/matchSocket.js';
 import { normalizeBall } from '../utils/ballMapper.js';
 import { makeBalls } from '../data/balls.js';
-import { legalBallCount } from '../utils/cricket.js';
+import { ballsForInnings, legalBallCount, wickets } from '../utils/cricket.js';
 
 // Pure helper exported for testing de-duplication and ascending order.
 export function mergeBallsUnique(existing, incoming) {
@@ -97,11 +97,16 @@ export function useMatchFeed(matchId = 'demo', { intervalMs = 3000 } = {}) {
             const currentBalls = [...ballsRef.current, ...missedQueueRef.current];
             const highestSeq =
               currentBalls.length > 0 ? currentBalls[currentBalls.length - 1].seq : 0;
+            const activeInnings =
+              currentBalls.length > 0 ? currentBalls[currentBalls.length - 1].innings || 1 : 1;
+            const inningsBalls = ballsForInnings(currentBalls, activeInnings);
             const [nextBall] = makeBalls(
               matchId,
               1,
               highestSeq + 1,
-              legalBallCount(currentBalls)
+              legalBallCount(inningsBalls),
+              wickets(inningsBalls),
+              activeInnings
             );
             if (pausedRef.current) missedQueueRef.current.push(nextBall);
             else applyIncoming([nextBall]);
