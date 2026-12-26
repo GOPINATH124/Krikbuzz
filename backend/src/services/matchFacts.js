@@ -36,6 +36,10 @@ export function computeMatchFacts(match, balls = []) {
     }
   }
 
+  const batterFigures = [...batterRuns.entries()]
+    .map(([batter, runs]) => ({ batter, runs }))
+    .sort((a, b) => b.runs - a.runs);
+
   const bowlerFigures = [...bowlerStats.values()].map((f) => ({
     bowler: f.bowler,
     overs: formatOvers(f.legalBalls),
@@ -57,6 +61,7 @@ export function computeMatchFacts(match, balls = []) {
     sixes,
     fours,
     topScorer,
+    batterFigures,
     bowlerFigures,
   };
 }
@@ -79,6 +84,29 @@ export function isOutOfScopeQuestion(question) {
 
 export function buildDeterministicAnswer(facts, question = '') {
   const q = question.toLowerCase();
+
+  // Check if the question mentions a specific batter or bowler by surname/name.
+  const matchedBatter = (facts.batterFigures || []).find((b) => {
+    const parts = b.batter.toLowerCase().split(/[\s.]+/).filter((p) => p.length >= 3);
+    return parts.some((part) => q.includes(part));
+  });
+  if (matchedBatter) {
+    return `Yes, ${matchedBatter.batter} is playing in innings ${facts.innings} and has scored ${matchedBatter.runs} runs.`;
+  }
+
+  const matchedBowler = (facts.bowlerFigures || []).find((b) => {
+    const parts = b.bowler.toLowerCase().split(/[\s.]+/).filter((p) => p.length >= 3);
+    return parts.some((part) => q.includes(part));
+  });
+  if (matchedBowler) {
+    return `Yes, ${matchedBowler.bowler} is playing in innings ${facts.innings} with figures of ${matchedBowler.wickets}/${matchedBowler.runs} (${matchedBowler.overs} ov).`;
+  }
+
+  if (q.includes('target')) {
+    return facts.innings === 1
+      ? `The target has not been set yet because innings 1 is still in progress (${facts.currentScore}).`
+      : `Innings ${facts.innings} is in progress at ${facts.currentScore}.`;
+  }
   if (q.includes('top scorer') || q.includes('highest')) {
     return facts.topScorer
       ? `The top scorer is ${facts.topScorer.batter} with ${facts.topScorer.runs} runs.`
@@ -86,6 +114,12 @@ export function buildDeterministicAnswer(facts, question = '') {
   }
   if (q.includes('six')) {
     return `There have been ${facts.sixes} sixes in innings ${facts.innings}.`;
+  }
+  if (q.includes('four')) {
+    return `There have been ${facts.fours} fours in innings ${facts.innings}.`;
+  }
+  if (q.includes('wicket')) {
+    return `There have been ${facts.wickets} wickets fallen in innings ${facts.innings} (${facts.currentScore}).`;
   }
   if (q.includes('run rate')) {
     return `The current run rate is ${facts.runRate}.`;
@@ -96,6 +130,9 @@ export function buildDeterministicAnswer(facts, question = '') {
       .map((b) => `${b.bowler}: ${b.wickets}/${b.runs} (${b.overs} ov)`)
       .join(', ');
     return `Bowler figures: ${summary}.`;
+  }
+  if (q.includes('score') || q.includes('total')) {
+    return `${facts.teams.home} vs ${facts.teams.away}: currently ${facts.currentScore} with a run rate of ${facts.runRate}.`;
   }
 
   const topNote = facts.topScorer

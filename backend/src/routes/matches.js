@@ -236,8 +236,10 @@ matchesRouter.post('/:id/ask', async (req, res, next) => {
       if (areNumbersGrounded(llmAnswer, facts)) {
         return res.json({ answer: llmAnswer });
       }
-    } catch {
+      console.warn('[ask] LLM answer failed number-grounding check, using fallback:', llmAnswer);
+    } catch (err) {
       // Fall back to deterministic fact-based answer on LLM failure/timeout.
+      console.warn('[ask] LLM failed, using fallback:', err.message);
     }
 
     return res.json({ answer: buildDeterministicAnswer(facts, question) });

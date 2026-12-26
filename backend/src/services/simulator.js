@@ -5,8 +5,10 @@ import { scoreOverAndBroadcast } from './predictionScoring.js';
 import { generateAndBroadcastInningsSummary } from './inningsSummary.js';
 import { calculateRunsPerOver, calculateWickets, countLegalBalls, isLegalBall } from '../utils/scoring.js';
 
-const BATTERS = ['R. Sharma', 'V. Kohli', 'S. Gill', 'S. Yadav', 'H. Pandya', 'R. Jadeja'];
-const BOWLERS = ['P. Cummins', 'M. Starc', 'J. Hazlewood', 'A. Zampa', 'M. Marsh'];
+const HOME_BATTERS = ['R. Sharma', 'V. Kohli', 'S. Gill', 'S. Yadav', 'H. Pandya', 'R. Jadeja'];
+const HOME_BOWLERS = ['J. Bumrah', 'M. Shami', 'M. Siraj', 'K. Yadav', 'R. Jadeja'];
+const AWAY_BATTERS = ['T. Head', 'D. Warner', 'M. Marsh', 'S. Smith', 'G. Maxwell', 'T. David'];
+const AWAY_BOWLERS = ['P. Cummins', 'M. Starc', 'J. Hazlewood', 'A. Zampa', 'M. Marsh'];
 const WICKET_KINDS = ['bowled', 'caught', 'lbw', 'run out'];
 
 // Weighted outcomes: dots (30%), 1-3 runs (40%), 4s (12%), 6s (6%), wide (4%), no-ball (3%), wicket (5%)
@@ -79,8 +81,11 @@ export async function emitNextBall(matchId = 'demo', overrides = {}) {
   const over = Math.floor(legalBalls / 6);
   const ballInOver = (legalBalls % 6) + 1;
 
-  const batter = overrides.batter || BATTERS[wickets % BATTERS.length];
-  const bowler = overrides.bowler || BOWLERS[over % BOWLERS.length];
+  // Swap batting and bowling lineups in the 2nd innings.
+  const batters = innings === 1 ? HOME_BATTERS : AWAY_BATTERS;
+  const bowlers = innings === 1 ? AWAY_BOWLERS : HOME_BOWLERS;
+  const batter = overrides.batter || batters[wickets % batters.length];
+  const bowler = overrides.bowler || bowlers[over % bowlers.length];
   const outcome = { ...pickWeightedOutcome(batter), ...overrides };
 
   // 1. Save to MongoDB (atomic Counter seq).
