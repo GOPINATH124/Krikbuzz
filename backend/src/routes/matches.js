@@ -40,6 +40,10 @@ matchesRouter.get('/', async (_req, res, next) => {
           title: match.title,
           teams: match.teams,
           status: match.status,
+          venue: match.venue || '',
+          format: match.format || 'T20',
+          startTime: match.startTime || '',
+          resultText: match.resultText || '',
           currentInnings: match.currentInnings,
           scoreboard: computeScoreboard(balls, match.currentInnings),
         };
@@ -150,6 +154,33 @@ matchesRouter.get('/:id/leaderboard', async (req, res, next) => {
 
     const leaderboard = await predictionStore.getLeaderboard(match._id);
     return res.json({ leaderboard });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+matchesRouter.get('/:id/chat', async (req, res, next) => {
+  try {
+    const match = await matchStore.findMatchById(req.params.id);
+    if (!match) {
+      const err = new Error('Match not found');
+      err.status = 404;
+      err.code = 'MATCH_NOT_FOUND';
+      return next(err);
+    }
+
+    const docs = await chatStore.getRecentMessages(match._id, 50);
+    const messages = docs.map((m) => ({
+      id: String(m._id),
+      matchId: m.matchId,
+      userId: m.userId,
+      name: m.userName,
+      userName: m.userName,
+      text: m.text,
+      createdAt: m.createdAt,
+    }));
+
+    return res.json({ messages });
   } catch (err) {
     return next(err);
   }
