@@ -12,6 +12,7 @@ async function start() {
   await connectWithRetry(env.mongodbUri);
   await seedUsers();
   await matchStore.ensureDemoMatch();
+  await matchStore.seedSampleMatches();
 
   const app = createApp();
   const server = http.createServer(app);

@@ -19,6 +19,22 @@ const matchSchema = new mongoose.Schema(
       enum: ['upcoming', 'live', 'completed'],
       default: 'live',
     },
+    venue: {
+      type: String,
+      default: '',
+    },
+    format: {
+      type: String,
+      default: 'T20',
+    },
+    startTime: {
+      type: String,
+      default: '',
+    },
+    resultText: {
+      type: String,
+      default: '',
+    },
     currentInnings: {
       type: Number,
       default: 1,
