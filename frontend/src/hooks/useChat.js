@@ -31,7 +31,12 @@ export function useChat(matchId = 'demo') {
     setError(null);
     try {
       const seed = await getChatMessages(matchId);
-      setMessages(mergeMessages([], seed));
+      const normalized = (seed || []).map((m) => ({
+        ...m,
+        id: String(m.id || m._id),
+        name: m.name || m.userName || 'Fan',
+      }));
+      setMessages(mergeMessages([], normalized));
     } catch (err) {
       setError(err);
     } finally {
@@ -105,7 +110,12 @@ export function useChat(matchId = 'demo') {
         // No optimistic add: only append after the server accepts with 201.
         const clean = normalizeText(rawText);
         const res = await sendChat(matchId, clean);
-        const msg = res?.message || res;
+        const rawMsg = res?.message || res;
+        const msg = {
+          ...rawMsg,
+          id: String(rawMsg.id || rawMsg._id),
+          name: rawMsg.name || rawMsg.userName || 'Fan',
+        };
         localSendTimesRef.current.push(Date.now());
         setMessages((prev) => mergeMessages(prev, [msg]));
         return true;

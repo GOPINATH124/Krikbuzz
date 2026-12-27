@@ -46,7 +46,9 @@ export async function getLeaderboard(matchId) {
 
 export async function getChatMessages(matchId = 'demo') {
   if (USE_MOCK) return mockApi.getChatMessages(matchId);
-  return [];
+  const id = encodeURIComponent(matchId);
+  const data = await get(`/api/matches/${id}/chat`);
+  return data?.messages || [];
 }
 
 export async function sendChat(matchId, text) {
