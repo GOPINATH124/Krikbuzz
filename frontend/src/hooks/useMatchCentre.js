@@ -26,6 +26,7 @@ export function useMatchCentre(matchId) {
   const [selectedInnings, setSelectedInnings] = useState(1);
 
   const allMatches = useMemo(
+    
     () => [...live, ...upcoming, ...completed],
     [live, upcoming, completed]
   );
